@@ -12,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -103,10 +104,21 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
         }
+        val logo = ImageView(this).apply {
+            setImageResource(com.aditya.music.R.drawable.ic_music_note)
+            setBackgroundResource(com.aditya.music.R.drawable.brand_icon_background)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+            contentDescription = "Music app logo"
+        }
+        top.addView(logo, LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+            marginEnd = dp(10)
+        })
+
         val brand = TextView(this).apply {
-            text = "ADITYA MUSIC"
-            textSize = 20f
-            letterSpacing = 0.07f
+            text = "MUSIC"
+            textSize = 21f
+            letterSpacing = 0.12f
             setTextColor(Color.WHITE)
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             layoutParams = LinearLayout.LayoutParams(0, dp(54), 1f)
@@ -308,6 +320,10 @@ class MainActivity : AppCompatActivity() {
                     override fun onIsPlayingChanged(isPlaying: Boolean) = updateMiniPlayer()
                     override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) = updateMiniPlayer()
                     override fun onPlaybackStateChanged(playbackState: Int) = updateMiniPlayer()
+                    override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                        android.util.Log.e("MusicPlayback", "Playback failed: ${error.errorCodeName}", error)
+                        Toast.makeText(this@MainActivity, "Playback failed: ${error.errorCodeName}", Toast.LENGTH_LONG).show()
+                    }
                 })
                 updateMiniPlayer()
             }.onFailure { Toast.makeText(this, "Playback service could not start", Toast.LENGTH_LONG).show() }
@@ -611,13 +627,23 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Player is connecting. Try again in a moment.", Toast.LENGTH_SHORT).show()
             return
         }
-        val mediaItems = songs.map { it.toMediaItem() }
-        player.setMediaItems(mediaItems, startIndex.coerceIn(0, mediaItems.lastIndex), 0L)
-        player.shuffleModeEnabled = shuffle
-        player.prepare()
-        player.play()
-        songs.getOrNull(startIndex)?.let { HistoryStore.record(this, it.id) }
-        openPlayer()
+        try {
+            val mediaItems = songs.map { it.toMediaItem() }
+            val safeStartIndex = startIndex.coerceIn(0, mediaItems.lastIndex)
+            player.setMediaItems(mediaItems, safeStartIndex, 0L)
+            player.shuffleModeEnabled = shuffle
+            player.prepare()
+            player.play()
+            songs.getOrNull(safeStartIndex)?.let { HistoryStore.record(this, it.id) }
+            openPlayer()
+        } catch (error: Exception) {
+            android.util.Log.e("MusicPlayback", "Unable to start selected track", error)
+            Toast.makeText(
+                this,
+                "Could not start playback: ${error.localizedMessage ?: error.javaClass.simpleName}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     private fun returnSelectedSong(song: Song) {

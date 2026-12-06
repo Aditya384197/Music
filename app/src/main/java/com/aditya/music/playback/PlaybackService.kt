@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.media.audiofx.AudioEffect
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -40,19 +41,35 @@ class PlaybackService : MediaSessionService() {
         val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val audioSessionId = audioManager.generateAudioSessionId()
         if (audioSessionId > 0) {
-            player.setAudioSessionId(audioSessionId)
-            getSharedPreferences("aditya_music_audio", Context.MODE_PRIVATE)
-                .edit().putInt("audio_session_id", audioSessionId).apply()
-            sendBroadcast(Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION).apply {
-                putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSessionId)
-                putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
-                putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-            })
+            val sessionReady = runCatching {
+                player.setAudioSessionId(audioSessionId)
+                true
+            }.onFailure { error ->
+                Log.w(TAG, "Could not assign the optional system-effects audio session", error)
+            }.getOrDefault(false)
+
+            if (sessionReady) {
+                getSharedPreferences("aditya_music_audio", Context.MODE_PRIVATE)
+                    .edit().putInt("audio_session_id", audioSessionId).apply()
+                sendBroadcast(Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION).apply {
+                    putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSessionId)
+                    putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
+                    putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+                })
+            }
         }
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
                 val id = mediaItem?.mediaId?.toLongOrNull() ?: return
                 HistoryStore.record(this@PlaybackService, id)
+            }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                Log.e(TAG, "Playback engine error: ${error.errorCodeName}", error)
+                getSharedPreferences("aditya_music_audio", Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("last_playback_error", "${error.errorCodeName}: ${error.message.orEmpty()}")
+                    .apply()
             }
         })
         val playerScreen = PendingIntent.getActivity(
@@ -106,6 +123,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     companion object {
+        private const val TAG = "MusicPlaybackService"
         private const val ACTION_SET_SLEEP_TIMER = "com.aditya.music.action.SET_SLEEP_TIMER"
         private const val EXTRA_MINUTES = "minutes"
 

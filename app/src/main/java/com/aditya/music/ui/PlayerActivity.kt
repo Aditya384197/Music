@@ -38,6 +38,7 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.common.util.concurrent.ListenableFuture
 
+@androidx.media3.common.util.UnstableApi
 class PlayerActivity : AppCompatActivity() {
     private lateinit var artwork: ImageView
     private lateinit var title: TextView
@@ -132,7 +133,7 @@ class PlayerActivity : AppCompatActivity() {
         }
         artwork = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            setImageResource(android.R.drawable.ic_media_play)
+            setImageResource(com.aditya.music.R.drawable.ic_music_note)
             setPadding(dp(54), dp(54), dp(54), dp(54))
         }
         artCard.addView(artwork, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
@@ -249,6 +250,7 @@ class PlayerActivity : AppCompatActivity() {
                     }
                     override fun onPlaybackStateChanged(playbackState: Int) = updatePlayerUi()
                     override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                        android.util.Log.e("MusicPlayback", "Media3 decoder/player error: ${error.errorCodeName}", error)
                         Toast.makeText(this@PlayerActivity, "Cannot play this track: ${error.errorCodeName}", Toast.LENGTH_LONG).show()
                     }
                     override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = updatePlayerUi()
@@ -256,9 +258,15 @@ class PlayerActivity : AppCompatActivity() {
                     override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) = updatePlayerUi()
                 })
                 updatePlayerUi()
-            }.onFailure {
-                Toast.makeText(this, "Playback service is unavailable", Toast.LENGTH_LONG).show()
-                finish()
+            }.onFailure { error ->
+                android.util.Log.e("MusicPlayback", "Player screen could not connect to the playback service", error)
+                title.text = "Playback unavailable"
+                artist.text = error.localizedMessage ?: "Return to the library and try again"
+                Toast.makeText(
+                    this,
+                    "Playback service could not connect. Your app is still open; please retry.",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }, ContextCompat.getMainExecutor(this))
     }
@@ -271,8 +279,8 @@ class PlayerActivity : AppCompatActivity() {
         artist.text = metadata?.artist?.toString()?.takeIf { it.isNotBlank() } ?: "Choose a song from your library"
         Glide.with(this)
             .load(metadata?.artworkUri)
-            .placeholder(android.R.drawable.ic_media_play)
-            .error(android.R.drawable.ic_media_play)
+            .placeholder(com.aditya.music.R.drawable.ic_music_note)
+            .error(com.aditya.music.R.drawable.ic_music_note)
             .centerCrop()
             .into(artwork)
         playPause.setImageResource(if (player.isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
