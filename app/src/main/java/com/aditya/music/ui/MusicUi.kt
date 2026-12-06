@@ -764,7 +764,7 @@ private fun SettingsContent(
                 SettingsHorizontalDivider()
                 SettingsRow(Icons.Filled.Timer, "Sleep timer", "Pause playback after a set time", onOpenSleepTimer)
                 SettingsHorizontalDivider()
-                SettingsRow(Icons.AutoMirrored.Filled.QueueMusic, "Now playing", "Open playback controls and queue", onOpenPlayer)
+                SettingsRow(Icons.AutoMirrored.Filled.QueueMusic, "Now playing", "Open playback controls", onOpenPlayer)
                 SettingsHorizontalDivider()
                 SettingsRow(Icons.Filled.Notifications, "Notification controls", "Manage Android playback notification access", onOpenNotificationSettings)
             }
