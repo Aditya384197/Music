@@ -247,19 +247,19 @@ fun MusicAppRoot(
                         onToggleFavorite, onAddToPlaylist, onAddNext, onShare, onTrackInfo
                     )
                     MainDestination.Search -> SearchContent(
-                        songs, favorites, searchQuery, playback.songId,
+                        songs, favorites, searchQuery, playback.songId, { onNavigate(MainDestination.Home) },
                         onSearchQueryChange,
                         { list, index -> onPlaySongs(list, index, false) },
                         onToggleFavorite, onAddToPlaylist, onAddNext, onShare, onTrackInfo
                     )
                     MainDestination.Library -> LibraryContent(
-                        songs, favorites, recentIds, playlists, libraryFilter, playback.songId,
+                        songs, favorites, recentIds, playlists, libraryFilter, playback.songId, { onNavigate(MainDestination.Home) },
                         onOpenLibrary, onRefreshLibrary, onPlaySongs, onSelectSong, pickerMode,
                         onToggleFavorite, onAddToPlaylist, onAddNext, onShare, onTrackInfo,
                         onCreatePlaylist, onDeletePlaylist, onRemoveTrackFromPlaylist
                     )
                     MainDestination.Settings -> SettingsContent(
-                        songs.size, dynamicColors,
+                        songs.size, { onNavigate(MainDestination.Home) }, dynamicColors,
                         onDynamicColorsChange, onRefreshLibrary, onOpenEqualizer, onOpenSleepTimer,
                         onOpenPlayer, { onOpenLibrary(LibraryFilter.Songs) }, onOpenNotificationSettings
                     )
@@ -435,6 +435,7 @@ private fun SearchContent(
     favorites: Set<Long>,
     query: String,
     currentSongId: Long?,
+    onBack: () -> Unit,
     onQueryChange: (String) -> Unit,
     onPlaySongs: (List<Song>, Int) -> Unit,
     onToggleFavorite: (Song) -> Unit,
@@ -452,7 +453,10 @@ private fun SearchContent(
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 18.dp)) {
-        Text("Search", color = AppText, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconAction(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack)
+            Text("Search", color = AppText, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+        }
         Spacer(Modifier.height(14.dp))
         OutlinedTextField(
             value = query,
@@ -505,6 +509,7 @@ private fun LibraryContent(
     playlists: List<MusicPlaylist>,
     selectedFilter: LibraryFilter,
     currentSongId: Long?,
+    onBack: () -> Unit,
     onFilterChange: (LibraryFilter) -> Unit,
     onRefresh: () -> Unit,
     onPlaySongs: (List<Song>, Int, Boolean) -> Unit,
@@ -609,6 +614,7 @@ private fun LibraryContent(
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!pickerMode) IconAction(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(if (pickerMode) "Choose music" else "Your Library", color = AppText, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
                     Text(songs.size.toString() + " songs on this device", color = AppMuted, fontSize = 12.sp)
@@ -727,6 +733,7 @@ private fun LibraryContent(
 @Composable
 private fun SettingsContent(
     songCount: Int,
+    onBack: () -> Unit,
     dynamicColors: Boolean,
     onDynamicColorsChange: (Boolean) -> Unit,
     onRefreshLibrary: () -> Unit,
@@ -742,8 +749,13 @@ private fun SettingsContent(
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         item {
-            Text("Settings", color = AppText, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-            Text("Make Music feel right for you.", color = AppMuted, fontSize = 12.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconAction(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack)
+                Column {
+                    Text("Settings", color = AppText, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Make Music feel right for you.", color = AppMuted, fontSize = 12.sp)
+                }
+            }
         }
         item {
             SettingsGroup("SOUND & PLAYBACK") {
@@ -1139,7 +1151,6 @@ fun PlayerScreen(
 ) {
     var sliderValue by remember(state.songId) { mutableFloatStateOf(0f) }
     var isDragging by remember { mutableStateOf(false) }
-    var showQueue by remember { mutableStateOf(false) }
     var showTimer by remember { mutableStateOf(false) }
     var showSpeed by remember { mutableStateOf(false) }
     var showToolsMenu by remember { mutableStateOf(false) }
@@ -1167,9 +1178,6 @@ fun PlayerScreen(
             Row(modifier = Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconAction(Icons.AutoMirrored.Filled.ArrowBack, "Close player", onClose)
                 Text("NOW PLAYING", color = AppMuted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Box {
-                    IconAction(Icons.AutoMirrored.Filled.QueueMusic, "Play queue") { showQueue = true }
-                }
                 Box {
                     IconAction(Icons.Filled.MoreVert, "Playback tools") { showToolsMenu = true }
                     DropdownMenu(expanded = showToolsMenu, onDismissRequest = { showToolsMenu = false }) {
@@ -1300,51 +1308,6 @@ fun PlayerScreen(
             }
 
             Spacer(Modifier.height(20.dp))
-            if (state.queue.isNotEmpty()) {
-                SectionHeader("Up next", "View queue") { showQueue = true }
-                state.queue.drop((state.currentQueueIndex + 1).coerceAtLeast(0)).take(2).forEach { item ->
-                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ArtworkImage(item.artworkUri, Modifier.size(38.dp), 8.dp, 38.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text(item.title, color = AppText, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(item.artist, color = AppMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(20.dp))
-        }
-    }
-
-    if (showQueue) {
-        ModalBottomSheet(onDismissRequest = { showQueue = false }, containerColor = AppSurface) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Play queue", color = AppText, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                        Text(state.queue.size.toString() + " tracks", color = AppMuted, fontSize = 11.sp)
-                    }
-                    TextButton(onClick = { onClearQueue(); showQueue = false }) { Text("Clear", color = AppAccent) }
-                }
-                Spacer(Modifier.height(10.dp))
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
-                    contentPadding = PaddingValues(bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    itemsIndexed(state.queue, key = { index, item -> item.mediaId + "-" + index }) { index, item ->
-                        QueueRow(
-                            item, index == state.currentQueueIndex,
-                            { onSelectQueueItem(index); showQueue = false },
-                            { onMoveQueueItem(index, index - 1) },
-                            { onMoveQueueItem(index, index + 1) },
-                            { onRemoveQueueItem(index) },
-                            index > 0, index < state.queue.lastIndex
-                        )
-                    }
-                }
-            }
         }
     }
 
