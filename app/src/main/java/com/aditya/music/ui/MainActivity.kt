@@ -50,15 +50,6 @@ class MainActivity : ComponentActivity() {
     private var controller: MediaController? = null
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private val libraryExecutor = Executors.newSingleThreadExecutor()
-    private val progressHandler = android.os.Handler(android.os.Looper.getMainLooper())
-
-    private val progressTask = object : Runnable {
-        override fun run() {
-            refreshPlaybackState()
-            progressHandler.postDelayed(this, 500L)
-        }
-    }
-
     private val audioPermissionRequest =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             hasAudioPermission = granted
@@ -152,17 +143,6 @@ class MainActivity : ComponentActivity() {
         } else if (!pickerMode) {
             requestAudioPermission()
         }
-    }
-
-    override fun onStart() {
-        super.onStart()
-        progressHandler.removeCallbacks(progressTask)
-        progressHandler.post(progressTask)
-    }
-
-    override fun onStop() {
-        progressHandler.removeCallbacks(progressTask)
-        super.onStop()
     }
 
     override fun onResume() {
@@ -266,21 +246,7 @@ class MainActivity : ComponentActivity() {
         val item = player.currentMediaItem
         val metadata = item?.mediaMetadata
         val id = item?.mediaId?.toLongOrNull()
-        val queue = buildList {
-            for (index in 0 until player.mediaItemCount) {
-                val queueItem = player.getMediaItemAt(index)
-                val queueMetadata = queueItem.mediaMetadata
-                add(
-                    QueueTrackUi(
-                        mediaId = queueItem.mediaId,
-                        title = queueMetadata.title?.toString()?.ifBlank { "Unknown title" } ?: "Unknown title",
-                        artist = queueMetadata.artist?.toString()?.ifBlank { "Unknown artist" } ?: "Unknown artist",
-                        artworkUri = queueMetadata.artworkUri
-                    )
-                )
-            }
-        }
-        playbackState = PlaybackUiState(
+        val updatedState = PlaybackUiState(
             songId = id,
             title = metadata?.title?.toString()?.ifBlank { "Unknown title" } ?: "Nothing playing",
             artist = metadata?.artist?.toString()?.ifBlank { "Unknown artist" } ?: "Choose a song to start",
@@ -291,10 +257,9 @@ class MainActivity : ComponentActivity() {
             durationMs = player.duration.takeIf { it > 0L } ?: 0L,
             shuffleEnabled = player.shuffleModeEnabled,
             repeatMode = player.repeatMode,
-            speed = player.playbackParameters.speed,
-            queue = queue,
-            currentQueueIndex = player.currentMediaItemIndex
+            speed = player.playbackParameters.speed
         )
+        if (playbackState != updatedState) playbackState = updatedState
     }
 
     private fun startPlayback(selected: List<Song>, startIndex: Int, shuffle: Boolean) {
@@ -447,7 +412,6 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        progressHandler.removeCallbacks(progressTask)
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
         controller = null
