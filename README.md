@@ -1,4 +1,4 @@
-# Aditya Music — Android 16 only
+# Music — Android 16 Edition
 
 A clean, offline-first music player project targeting **Android 16 / API 36 only**.
 
@@ -29,7 +29,7 @@ This is an independent implementation using Android 16 platform APIs and Android
 | Java | 17 |
 | Kotlin | 2.4.21 |
 | Android Gradle Plugin | 8.13.2 |
-| Gradle | 8.13 |
+| Gradle | 8.14.4 |
 | AndroidX Media3 | 1.11.1 |
 
 Older Android versions are intentionally unsupported. This project does not attempt Android 10 compatibility.
@@ -40,22 +40,26 @@ This repository already contains the Android 16 source and the workflow at
 `.github/workflows/build.yml`.
 
 1. Open the **Actions** tab.
-2. Select **Build Aditya Music (Android 16)**.
+2. Select **Build Music (Android 16)**.
 3. Select **Run workflow** on the `main` branch.
 4. Wait for the workflow to complete. It runs unit tests, Android lint, and
    creates the debug APK.
 5. If successful, open the run and download the
-   `AdityaMusic-Android16-APK` artifact. It contains the APK and SHA-256 file.
+   `Music-Android16-APK` artifact. It contains the APK and SHA-256 file.
 
 The workflow needs Actions to be enabled for this repository. No ZIP upload or
 project-extraction workflow is required.
 
 ## Current verification status
 
-The previous CI run reached the lint step and failed because
-`MainActivity` used a Media3 API without its required `UnstableApi` opt-in.
-That annotation has now been added. A new CI result is still required to verify
-the fix and produce a downloadable APK.
+GitHub Actions Build #10 completed unit tests, Android lint, APK
+assembly, SHA-256 generation, and artifact upload successfully. The launcher
+icon and in-app mark now share a centered music-note / sound-wave design with
+an adaptive monochrome resource. Build #11 checks the source with Gradle 8.14.4.
+
+The APK has not been installed or exercised on a physical Android 16 device.
+Playback, notification controls, audio decoding, and OEM sound-effects support
+still require on-device verification.
 
 This project has not yet been installed and exercised on a physical Android 16
 device. Hardware-dependent audio behavior, OEM equalizer integration, and
