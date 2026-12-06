@@ -83,10 +83,10 @@ object AudioEffectsManager {
             maxLevel = range?.getOrNull(1)?.toInt() ?: 0,
             bassSupported = bassBoost?.strengthSupported == true,
             bassEnabled = runCatching { bassBoost?.enabled == true }.getOrDefault(false),
-            bassStrength = runCatching { bassBoost?.roundedStrength?.toInt() }.getOrDefault(0),
+            bassStrength = runCatching { bassBoost?.roundedStrength?.toInt() }.getOrNull() ?: 0,
             virtualizerSupported = virtualizer?.strengthSupported == true,
             virtualizerEnabled = runCatching { virtualizer?.enabled == true }.getOrDefault(false),
-            virtualizerStrength = runCatching { virtualizer?.roundedStrength?.toInt() }.getOrDefault(0)
+            virtualizerStrength = runCatching { virtualizer?.roundedStrength?.toInt() }.getOrNull() ?: 0
         )
     }
 
