@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -101,6 +103,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -312,8 +319,6 @@ private fun HomeContent(
     val recentlyPlayed = remember(songs, recentIds) {
         recentIds.mapNotNull(byId::get).ifEmpty { songs.sortedByDescending { it.dateAddedSeconds } }.take(8)
     }
-    val recentlyAdded = remember(songs) { songs.sortedByDescending { it.dateAddedSeconds }.take(5) }
-
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 22.dp),
@@ -323,7 +328,7 @@ private fun HomeContent(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Music", color = AppText, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Your library, in one place.", color = AppMuted, fontSize = 12.sp)
+                    Text("${songs.size} songs in your library", color = AppMuted, fontSize = 12.sp)
                 }
                 if (isLoading) {
                     CircularProgressIndicator(color = AppAccent, strokeWidth = 2.dp, modifier = Modifier.size(19.dp))
@@ -360,22 +365,25 @@ private fun HomeContent(
                 }
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    SectionHeader("Recently added", "All songs") { onOpenLibrary(LibraryFilter.Songs) }
-                    recentlyAdded.forEach { song ->
-                        SongRow(
-                            song = song,
-                            isFavorite = song.id in favorites,
-                            isCurrent = song.id == playback.songId,
-                            onClick = { onPlaySongs(recentlyAdded, recentlyAdded.indexOf(song)) },
-                            onToggleFavorite = { onToggleFavorite(song) },
-                            onAddToPlaylist = { onAddToPlaylist(song) },
-                            onAddNext = { onAddNext(song) },
-                            onShare = { onShare(song) },
-                            onInfo = { onTrackInfo(song) }
-                        )
-                    }
+                SectionHeader("All songs · ${songs.size}", "Shuffle") {
+                    onPlaySongs(songs, 0)
                 }
+            }
+            items(songs, key = { it.id }) { song ->
+                SongRow(
+                    song = song,
+                    isFavorite = song.id in favorites,
+                    isCurrent = song.id == playback.songId,
+                    onClick = {
+                        val index = songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
+                        onPlaySongs(songs, index)
+                    },
+                    onToggleFavorite = { onToggleFavorite(song) },
+                    onAddToPlaylist = { onAddToPlaylist(song) },
+                    onAddNext = { onAddNext(song) },
+                    onShare = { onShare(song) },
+                    onInfo = { onTrackInfo(song) }
+                )
             }
         }
     }
@@ -1072,6 +1080,7 @@ fun PlayerScreen(
     var showQueue by remember { mutableStateOf(false) }
     var showTimer by remember { mutableStateOf(false) }
     var showSpeed by remember { mutableStateOf(false) }
+    var showToolsMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.positionMs, state.durationMs) {
         if (!isDragging) sliderValue = if (state.durationMs > 0L) state.positionMs.toFloat() / state.durationMs.toFloat() else 0f
@@ -1089,7 +1098,29 @@ fun PlayerScreen(
             Row(modifier = Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconAction(Icons.AutoMirrored.Filled.ArrowBack, "Close player", onClose)
                 Text("NOW PLAYING", color = AppMuted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                IconAction(Icons.AutoMirrored.Filled.QueueMusic, "Play queue") { showQueue = true }
+                Box {
+                    IconAction(Icons.AutoMirrored.Filled.QueueMusic, "Play queue") { showQueue = true }
+                }
+                Box {
+                    IconAction(Icons.Filled.MoreVert, "Playback tools") { showToolsMenu = true }
+                    DropdownMenu(expanded = showToolsMenu, onDismissRequest = { showToolsMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Sound quality & equalizer") },
+                            leadingIcon = { Icon(Icons.Filled.Equalizer, null) },
+                            onClick = { showToolsMenu = false; onOpenEqualizer() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Sleep timer") },
+                            leadingIcon = { Icon(Icons.Filled.Timer, null) },
+                            onClick = { showToolsMenu = false; showTimer = true }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Playback speed · ${state.speed}×") },
+                            leadingIcon = { Icon(Icons.Filled.Speed, null) },
+                            onClick = { showToolsMenu = false; showSpeed = true }
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.height(18.dp))
@@ -1115,16 +1146,55 @@ fun PlayerScreen(
             }
 
             Spacer(Modifier.height(15.dp))
-            Slider(
-                value = sliderValue.coerceIn(0f, 1f),
-                onValueChange = { isDragging = true; sliderValue = it },
-                onValueChangeFinished = { onSeekTo((state.durationMs * sliderValue).toLong()); isDragging = false },
-                colors = androidx.compose.material3.SliderDefaults.colors(
-                    thumbColor = AppAccent,
-                    activeTrackColor = AppAccent,
-                    inactiveTrackColor = AppBorder
+            Canvas(
+                modifier = Modifier.fillMaxWidth().height(28.dp)
+                    .pointerInput(state.durationMs) {
+                        detectTapGestures { point ->
+                            val fraction = (point.x / size.width.toFloat()).coerceIn(0f, 1f)
+                            sliderValue = fraction
+                            onSeekTo((state.durationMs * fraction).toLong())
+                        }
+                    }
+                    .pointerInput(state.durationMs) {
+                        detectDragGestures(
+                            onDragStart = { point ->
+                                isDragging = true
+                                sliderValue = (point.x / size.width.toFloat()).coerceIn(0f, 1f)
+                            },
+                            onDragEnd = {
+                                onSeekTo((state.durationMs * sliderValue).toLong())
+                                isDragging = false
+                            },
+                            onDragCancel = { isDragging = false }
+                        ) { change, _ ->
+                            change.consume()
+                            sliderValue = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                        }
+                    }
+            ) {
+                val trackHeight = 3.dp.toPx()
+                val centerY = size.height / 2f
+                val progressWidth = size.width * sliderValue.coerceIn(0f, 1f)
+                drawRoundRect(
+                    color = AppBorder,
+                    topLeft = Offset(0f, centerY - trackHeight / 2f),
+                    size = Size(size.width, trackHeight),
+                    cornerRadius = CornerRadius(trackHeight, trackHeight)
                 )
-            )
+                if (progressWidth > 0f) {
+                    drawRoundRect(
+                        color = AppAccent,
+                        topLeft = Offset(0f, centerY - trackHeight / 2f),
+                        size = Size(progressWidth, trackHeight),
+                        cornerRadius = CornerRadius(trackHeight, trackHeight)
+                    )
+                    drawCircle(
+                        color = AppAccent,
+                        radius = 5.dp.toPx(),
+                        center = Offset(progressWidth.coerceIn(5.dp.toPx(), size.width), centerY)
+                    )
+                }
+            }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(formatDuration(if (isDragging) (state.durationMs * sliderValue).toLong() else state.positionMs), color = AppMuted, fontSize = 10.sp)
                 Text(formatDuration(state.durationMs), color = AppMuted, fontSize = 10.sp)
@@ -1159,13 +1229,6 @@ fun PlayerScreen(
                 }
             }
 
-            Spacer(Modifier.height(22.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                PlayerTool(Icons.Filled.Equalizer, "Sound", onOpenEqualizer)
-                PlayerTool(Icons.AutoMirrored.Filled.QueueMusic, "Queue") { showQueue = true }
-                PlayerTool(Icons.Filled.Timer, "Sleep timer") { showTimer = true }
-                PlayerTool(Icons.Filled.Speed, state.speed.toString() + "×") { showSpeed = true }
-            }
             Spacer(Modifier.height(20.dp))
             if (state.queue.isNotEmpty()) {
                 SectionHeader("Up next", "View queue") { showQueue = true }
