@@ -78,8 +78,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         pickerMode = intent.action == Intent.ACTION_GET_CONTENT || intent.action == Intent.ACTION_PICK
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false

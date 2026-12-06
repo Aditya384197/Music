@@ -35,7 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -53,8 +53,8 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
@@ -71,7 +71,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -341,7 +341,7 @@ private fun HomeContent(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     QuickAccessTile("Favorites", favorites.size.toString(), Icons.Filled.Favorite,
                         Modifier.weight(1f)) { onOpenLibrary(LibraryFilter.Favorites) }
-                    QuickAccessTile("Playlists", playlists.size.toString(), Icons.Filled.QueueMusic,
+                    QuickAccessTile("Playlists", playlists.size.toString(), Icons.AutoMirrored.Filled.QueueMusic,
                         Modifier.weight(1f)) { onOpenLibrary(LibraryFilter.Playlists) }
                     QuickAccessTile("Albums", songs.map { it.albumId }.distinct().size.toString(), Icons.Filled.Album,
                         Modifier.weight(1f)) { onOpenLibrary(LibraryFilter.Albums) }
@@ -568,7 +568,7 @@ private fun LibraryContent(
         if (selectedCollection != null) {
             val collection = selectedCollection!!
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconAction(Icons.Filled.ArrowBack, "Back to library") { selectedCollection = null }
+                IconAction(Icons.AutoMirrored.Filled.ArrowBack, "Back to library") { selectedCollection = null }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(collection.title, color = AppText, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(collection.subtitle, color = AppMuted, fontSize = 11.sp)
@@ -597,7 +597,7 @@ private fun LibraryContent(
                     Text(songs.size.toString() + " songs on this device", color = AppMuted, fontSize = 12.sp)
                 }
                 if (!pickerMode && selectedFilter == LibraryFilter.Playlists) {
-                    IconAction(Icons.Filled.PlaylistAdd, "Create playlist") { showCreateDialog = true }
+                    IconAction(Icons.AutoMirrored.Filled.PlaylistAdd, "Create playlist") { showCreateDialog = true }
                 }
                 IconAction(Icons.Filled.Refresh, "Refresh library", onRefresh)
             }
@@ -732,18 +732,18 @@ private fun SettingsContent(
             SettingsGroup("SOUND & PLAYBACK") {
                 SettingsRow(Icons.Filled.Equalizer, "Equalizer & sound effects",
                     "Use the audio effects available on this device", onOpenEqualizer)
-                SettingsDivider()
+                SettingsHorizontalDivider()
                 SettingsRow(Icons.Filled.Timer, "Sleep timer", "Pause playback after a set time", onOpenSleepTimer)
-                SettingsDivider()
-                SettingsRow(Icons.Filled.QueueMusic, "Now playing", "Open playback controls and queue", onOpenPlayer)
-                SettingsDivider()
+                SettingsHorizontalDivider()
+                SettingsRow(Icons.AutoMirrored.Filled.QueueMusic, "Now playing", "Open playback controls and queue", onOpenPlayer)
+                SettingsHorizontalDivider()
                 SettingsRow(Icons.Filled.Notifications, "Notification controls", "Manage Android playback notification access", onOpenNotificationSettings)
             }
         }
         item {
             SettingsGroup("YOUR LIBRARY") {
                 SettingsRow(Icons.Filled.Refresh, "Rescan music", songCount.toString() + " tracks found on this device", onRefreshLibrary)
-                SettingsDivider()
+                SettingsHorizontalDivider()
                 SettingsRow(Icons.Filled.Folder, "Open song library", "Browse music stored on this device", onOpenLibrary)
             }
         }
@@ -800,8 +800,8 @@ private fun SettingsRow(
 }
 
 @Composable
-private fun SettingsDivider() {
-    Divider(color = AppBorder, thickness = 0.6.dp, modifier = Modifier.padding(start = 46.dp))
+private fun SettingsHorizontalDivider() {
+    HorizontalDivider(color = AppBorder, thickness = 0.6.dp, modifier = Modifier.padding(start = 46.dp))
 }
 
 @Composable
@@ -818,7 +818,7 @@ private fun MainNavigationBar(destination: MainDestination, onNavigate: (MainDes
             NavigationItem(MainDestination.Settings, destination, Icons.Filled.Settings, "Settings", onNavigate)
         }
     }
-    Divider(color = AppBorder, thickness = 0.6.dp)
+    HorizontalDivider(color = AppBorder, thickness = 0.6.dp)
 }
 
 @Composable
@@ -911,8 +911,8 @@ private fun SongRow(
                     leadingIcon = { Icon(if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, null) },
                     onClick = { menuExpanded = false; onToggleFavorite() }
                 )
-                DropdownMenuItem(text = { Text("Add to playlist") }, leadingIcon = { Icon(Icons.Filled.PlaylistAdd, null) }, onClick = { menuExpanded = false; onAddToPlaylist() })
-                DropdownMenuItem(text = { Text("Play next") }, leadingIcon = { Icon(Icons.Filled.QueueMusic, null) }, onClick = { menuExpanded = false; onAddNext() })
+                DropdownMenuItem(text = { Text("Add to playlist") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) }, onClick = { menuExpanded = false; onAddToPlaylist() })
+                DropdownMenuItem(text = { Text("Play next") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, null) }, onClick = { menuExpanded = false; onAddNext() })
                 DropdownMenuItem(text = { Text("Share audio") }, leadingIcon = { Icon(Icons.Filled.Share, null) }, onClick = { menuExpanded = false; onShare() })
                 DropdownMenuItem(text = { Text("Track details") }, leadingIcon = { Icon(Icons.Filled.Info, null) }, onClick = { menuExpanded = false; onInfo() })
                 if (onRemoveFromPlaylist != null) {
@@ -1087,9 +1087,9 @@ fun PlayerScreen(
                 .padding(horizontal = 24.dp).verticalScroll(rememberScrollState())
         ) {
             Row(modifier = Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconAction(Icons.Filled.ArrowBack, "Close player", onClose)
+                IconAction(Icons.AutoMirrored.Filled.ArrowBack, "Close player", onClose)
                 Text("NOW PLAYING", color = AppMuted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                IconAction(Icons.Filled.QueueMusic, "Play queue") { showQueue = true }
+                IconAction(Icons.AutoMirrored.Filled.QueueMusic, "Play queue") { showQueue = true }
             }
 
             Spacer(Modifier.height(18.dp))
@@ -1162,7 +1162,7 @@ fun PlayerScreen(
             Spacer(Modifier.height(22.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 PlayerTool(Icons.Filled.Equalizer, "Sound", onOpenEqualizer)
-                PlayerTool(Icons.Filled.QueueMusic, "Queue") { showQueue = true }
+                PlayerTool(Icons.AutoMirrored.Filled.QueueMusic, "Queue") { showQueue = true }
                 PlayerTool(Icons.Filled.Timer, "Sleep timer") { showTimer = true }
                 PlayerTool(Icons.Filled.Speed, state.speed.toString() + "×") { showSpeed = true }
             }
