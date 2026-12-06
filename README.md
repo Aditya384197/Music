@@ -1,6 +1,6 @@
 # Music — Android 16 Edition
 
-A clean, offline-first music player project targeting **Android 16 / API 36 only**.
+A polished, offline-first music player targeting **Android 16 / API 36 only**, with a compact Jetpack Compose interface.
 
 This is an independent implementation using Android 16 platform APIs and AndroidX Media3. It is not a drop-in rebuild of Google's legacy AOSP `packages/apps/Music` module. That upstream module is marked as no longer actively supported and its source is provided as a reference; its present source tree is not a complete modern end-user music app.
 
@@ -17,7 +17,16 @@ This is an independent implementation using Android 16 platform APIs and Android
 - Sleep timer that pauses playback from the service, so it remains active while the player screen is closed.
 - System equalizer / sound-effects panel when the Android device provides a compatible panel.
 - Android audio picker integration (`ACTION_GET_CONTENT`), share audio URI, and inspect track details.
+- A four-area interface: Home, Search, Library, and Settings, plus a dedicated Now Playing screen.
+- Compact track rows, artwork-led recent listening, a mini-player, and a queue sheet designed for one-handed use.
+- Optional Android dynamic system colours.
 - No account, cloud, streaming, ads, or internet permission.
+
+## Interface structure
+
+The Home screen is intentionally focused on quick access, recent listening, and recently added tracks. Search has its own page. Albums, artists, folders, playlists, favourites, recent songs, and the full track list live inside Library. Playback-only controls stay on the dedicated Now Playing screen; less-frequent controls such as equalizer, sleep timer, notification settings, and appearance are in Settings.
+
+The screen layer uses Jetpack Compose and Material 3. The Media3 playback service and the existing library / favourites / playlist stores remain separate from the presentation layer.
 
 ## Android / build configuration
 
@@ -31,6 +40,8 @@ This is an independent implementation using Android 16 platform APIs and Android
 | Android Gradle Plugin | 8.13.2 |
 | Gradle | 8.14.4 |
 | AndroidX Media3 | 1.11.1 |
+| Jetpack Compose UI | 1.11.4 |
+| Material 3 | 1.3.2 |
 
 Older Android versions are intentionally unsupported. This project does not attempt Android 10 compatibility.
 
@@ -52,18 +63,14 @@ project-extraction workflow is required.
 
 ## Current verification status
 
-GitHub Actions Build #10 completed unit tests, Android lint, APK
-assembly, SHA-256 generation, and artifact upload successfully. The launcher
-icon and in-app mark now share a centered music-note / sound-wave design with
-an adaptive monochrome resource. Build #11 checks the source with Gradle 8.14.4.
+GitHub Actions Build #11 completed unit tests, Android lint, APK assembly,
+SHA-256 generation, and artifact upload successfully. This UI refresh replaces
+the crowded legacy screens with separate Compose destinations and a dedicated
+Now Playing screen while preserving the Media3 playback service.
 
-The APK has not been installed or exercised on a physical Android 16 device.
-Playback, notification controls, audio decoding, and OEM sound-effects support
-still require on-device verification.
-
-This project has not yet been installed and exercised on a physical Android 16
-device. Hardware-dependent audio behavior, OEM equalizer integration, and
-background playback must be verified on a real device before release.
+The updated Compose screens have not yet been visually verified on a physical
+Android 16 device. Playback and equalizer previously passed the user's device
+test; the refreshed UI still needs a fresh install and on-device review.
  
 ## Build locally
 
