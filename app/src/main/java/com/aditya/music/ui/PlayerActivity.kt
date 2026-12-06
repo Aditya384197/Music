@@ -70,6 +70,7 @@ class PlayerActivity : ComponentActivity() {
                             if (index in 0 until it.mediaItemCount) {
                                 it.seekToDefaultPosition(index)
                                 it.play()
+                                refreshPlaybackState(refreshQueue = true)
                             }
                         }
                     },
@@ -77,7 +78,7 @@ class PlayerActivity : ComponentActivity() {
                         controller?.let {
                             if (from in 0 until it.mediaItemCount && to in 0 until it.mediaItemCount) {
                                 it.moveMediaItem(from, to)
-                                refreshPlaybackState()
+                                refreshPlaybackState(refreshQueue = true)
                             }
                         }
                     },
@@ -85,13 +86,13 @@ class PlayerActivity : ComponentActivity() {
                         controller?.let {
                             if (index in 0 until it.mediaItemCount) {
                                 it.removeMediaItem(index)
-                                refreshPlaybackState()
+                                refreshPlaybackState(refreshQueue = true)
                             }
                         }
                     },
                     onClearQueue = {
                         controller?.clearMediaItems()
-                        refreshPlaybackState()
+                        refreshPlaybackState(refreshQueue = true)
                     }
                 )
             }
@@ -122,8 +123,10 @@ class PlayerActivity : ComponentActivity() {
                         override fun onIsPlayingChanged(isPlaying: Boolean) = refreshPlaybackState()
                         override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
                             mediaItem?.mediaId?.toLongOrNull()?.let { HistoryStore.record(this@PlayerActivity, it) }
-                            refreshPlaybackState()
+                            refreshPlaybackState(refreshQueue = true)
                         }
+                        override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) =
+                            refreshPlaybackState(refreshQueue = true)
                         override fun onPlaybackStateChanged(playbackState: Int) = refreshPlaybackState()
                         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = refreshPlaybackState()
                         override fun onRepeatModeChanged(repeatMode: Int) = refreshPlaybackState()
@@ -133,7 +136,7 @@ class PlayerActivity : ComponentActivity() {
                             Toast.makeText(this@PlayerActivity, "Playback error: " + error.errorCodeName, Toast.LENGTH_LONG).show()
                         }
                     })
-                    refreshPlaybackState()
+                    refreshPlaybackState(refreshQueue = true)
                 }
                 .onFailure { error ->
                     Log.e(TAG, "Now Playing could not connect to the media session", error)
@@ -142,24 +145,28 @@ class PlayerActivity : ComponentActivity() {
         }, ContextCompat.getMainExecutor(this))
     }
 
-    private fun refreshPlaybackState() {
+    private fun refreshPlaybackState(refreshQueue: Boolean = false) {
         val player = controller ?: return
         val item = player.currentMediaItem
         val metadata = item?.mediaMetadata
         val id = item?.mediaId?.toLongOrNull()
-        val queue = buildList {
-            for (index in 0 until player.mediaItemCount) {
-                val queueItem = player.getMediaItemAt(index)
-                val queueMetadata = queueItem.mediaMetadata
-                add(
-                    QueueTrackUi(
-                        mediaId = queueItem.mediaId,
-                        title = queueMetadata.title?.toString()?.ifBlank { "Unknown title" } ?: "Unknown title",
-                        artist = queueMetadata.artist?.toString()?.ifBlank { "Unknown artist" } ?: "Unknown artist",
-                        artworkUri = queueMetadata.artworkUri
+        val queue = if (refreshQueue) {
+            buildList {
+                for (index in 0 until player.mediaItemCount) {
+                    val queueItem = player.getMediaItemAt(index)
+                    val queueMetadata = queueItem.mediaMetadata
+                    add(
+                        QueueTrackUi(
+                            mediaId = queueItem.mediaId,
+                            title = queueMetadata.title?.toString()?.ifBlank { "Unknown title" } ?: "Unknown title",
+                            artist = queueMetadata.artist?.toString()?.ifBlank { "Unknown artist" } ?: "Unknown artist",
+                            artworkUri = queueMetadata.artworkUri
+                        )
                     )
-                )
+                }
             }
+        } else {
+            playbackState.queue
         }
         playbackState = PlaybackUiState(
             songId = id,
