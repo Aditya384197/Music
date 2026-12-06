@@ -16,6 +16,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.aditya.music.data.HistoryStore
+import com.aditya.music.playback.AudioEffectsManager
 import com.aditya.music.ui.PlayerActivity
 
 @UnstableApi
@@ -43,6 +44,7 @@ class PlaybackService : MediaSessionService() {
         if (audioSessionId > 0) {
             val sessionReady = runCatching {
                 player.setAudioSessionId(audioSessionId)
+                AudioEffectsManager.attach(this, audioSessionId)
                 true
             }.onFailure { error ->
                 Log.w(TAG, "Could not assign the optional system-effects audio session", error)
@@ -116,6 +118,7 @@ class PlaybackService : MediaSessionService() {
                     putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
                 })
             }
+            AudioEffectsManager.release()
             player.release()
         }
         mediaSession = null
