@@ -42,6 +42,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.google.common.util.concurrent.ListenableFuture
 
+@androidx.media3.common.util.UnstableApi
 class MainActivity : AppCompatActivity() {
     private lateinit var searchField: EditText
     private lateinit var chipGroup: ChipGroup
