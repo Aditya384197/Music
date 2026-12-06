@@ -36,14 +36,31 @@ Older Android versions are intentionally unsupported. This project does not atte
 
 ## Build with GitHub Actions
 
-1. Create a new repository named `Music` and use `main` as its default branch.
-2. Add the provided `extract-project.yml` file to `.github/workflows/extract-project.yml` in the empty repository.
-3. Upload `AdityaMusic-Android16.zip` to the repository root.
-4. Open **Actions → Extract Android 16 project → Run workflow**. The workflow extracts the project and commits the source files. The extraction workflow explicitly starts `build.yml` after pushing the source.
-5. Open **Actions → Build Aditya Music (Android 16)**. Download the `AdityaMusic-Android16-APK` artifact after the run succeeds.
+This repository already contains the Android 16 source and the workflow at
+`.github/workflows/build.yml`.
 
-For the extraction workflow to push its extraction commit, set **Settings → Actions → General → Workflow permissions → Read and write permissions** in the repository.
+1. Open the **Actions** tab.
+2. Select **Build Aditya Music (Android 16)**.
+3. Select **Run workflow** on the `main` branch.
+4. Wait for the workflow to complete. It runs unit tests, Android lint, and
+   creates the debug APK.
+5. If successful, open the run and download the
+   `AdityaMusic-Android16-APK` artifact. It contains the APK and SHA-256 file.
 
+The workflow needs Actions to be enabled for this repository. No ZIP upload or
+project-extraction workflow is required.
+
+## Current verification status
+
+The previous CI run reached the lint step and failed because
+`MainActivity` used a Media3 API without its required `UnstableApi` opt-in.
+That annotation has now been added. A new CI result is still required to verify
+the fix and produce a downloadable APK.
+
+This project has not yet been installed and exercised on a physical Android 16
+device. Hardware-dependent audio behavior, OEM equalizer integration, and
+background playback must be verified on a real device before release.
+ 
 ## Build locally
 
 Open the project in a recent Android Studio release with Android 16 SDK Platform 36 installed, then run:
