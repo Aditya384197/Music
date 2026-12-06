@@ -19,6 +19,11 @@
         android:theme="@style/Theme.AdityaMusic">
 
         <activity
+            android:name=".ui.EqualizerActivity"
+            android:exported="false"
+            android:screenOrientation="unspecified" />
+
+        <activity
             android:name=".ui.PlayerActivity"
             android:exported="false"
             android:screenOrientation="unspecified" />
