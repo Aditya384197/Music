@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -96,7 +95,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -249,7 +248,7 @@ fun MusicAppRoot(
                     MainDestination.Settings -> SettingsContent(
                         songs.size, dynamicColors,
                         onDynamicColorsChange, onRefreshLibrary, onOpenEqualizer, onOpenSleepTimer,
-                        onOpenPlayer, onOpenLibrary, onOpenNotificationSettings
+                        onOpenPlayer, { onOpenLibrary(LibraryFilter.Songs) }, onOpenNotificationSettings
                     )
                 }
             }
