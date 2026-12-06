@@ -6,6 +6,10 @@ package com.aditya.music.ui
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.LruCache
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
@@ -112,8 +116,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aditya.music.data.MusicPlaylist
@@ -319,6 +325,7 @@ private fun HomeContent(
     val recentlyPlayed = remember(songs, recentIds) {
         recentIds.mapNotNull(byId::get).ifEmpty { songs.sortedByDescending { it.dateAddedSeconds } }.take(8)
     }
+    val albumCount = remember(songs) { songs.asSequence().map { it.albumId }.distinct().count() }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 22.dp),
@@ -348,7 +355,7 @@ private fun HomeContent(
                         Modifier.weight(1f)) { onOpenLibrary(LibraryFilter.Favorites) }
                     QuickAccessTile("Playlists", playlists.size.toString(), Icons.AutoMirrored.Filled.QueueMusic,
                         Modifier.weight(1f)) { onOpenLibrary(LibraryFilter.Playlists) }
-                    QuickAccessTile("Albums", songs.map { it.albumId }.distinct().size.toString(), Icons.Filled.Album,
+                    QuickAccessTile("Albums", albumCount.toString(), Icons.Filled.Album,
                         Modifier.weight(1f)) { onOpenLibrary(LibraryFilter.Albums) }
                 }
             }
@@ -416,7 +423,7 @@ private fun QuickAccessTile(
 @Composable
 private fun RecentTrackCard(song: Song, onClick: () -> Unit) {
     Column(modifier = Modifier.width(108.dp).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        ArtworkImage(song.artworkUri, Modifier.size(108.dp), 15.dp)
+        ArtworkImage(song.artworkUri, Modifier.size(108.dp), 15.dp, 108.dp)
         Text(song.title, color = AppText, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(song.artist.ifBlank { "Unknown artist" }, color = AppMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -563,13 +570,15 @@ private fun LibraryContent(
         }
     }
 
-    val visibleSongs = when (selectedFilter) {
-        LibraryFilter.Favorites -> songs.filter { it.id in favorites }
-        LibraryFilter.Recent -> {
-            val byId = songs.associateBy { it.id }
-            recentIds.mapNotNull(byId::get)
+    val visibleSongs = remember(songs, favorites, recentIds, selectedFilter) {
+        when (selectedFilter) {
+            LibraryFilter.Favorites -> songs.filter { it.id in favorites }
+            LibraryFilter.Recent -> {
+                val byId = songs.associateBy { it.id }
+                recentIds.mapNotNull(byId::get)
+            }
+            else -> songs
         }
-        else -> songs
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 18.dp)) {
@@ -858,7 +867,7 @@ private fun MiniPlayer(playback: PlaybackUiState, onOpen: () -> Unit, onPlayPaus
             .clickable(onClick = onOpen).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ArtworkImage(playback.artworkUri, Modifier.size(42.dp), 10.dp)
+        ArtworkImage(playback.artworkUri, Modifier.size(42.dp), 10.dp, 42.dp)
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
             Text(playback.title, color = AppText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -889,7 +898,7 @@ private fun SongRow(
             .clickable(onClick = onClick).padding(horizontal = 2.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ArtworkImage(song.artworkUri, Modifier.size(48.dp), 10.dp)
+        ArtworkImage(song.artworkUri, Modifier.size(48.dp), 10.dp, 48.dp)
         Spacer(Modifier.width(11.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
             Text(
@@ -943,7 +952,7 @@ private fun CollectionRow(collection: UiCollection, onClick: () -> Unit, onDelet
             .clickable(onClick = onClick).padding(vertical = 5.dp, horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ArtworkImage(collection.artworkUri, Modifier.size(50.dp), 11.dp)
+        ArtworkImage(collection.artworkUri, Modifier.size(50.dp), 11.dp, 50.dp)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(collection.title, color = AppText, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1028,19 +1037,72 @@ private fun EmptyListMessage(
     }
 }
 
+private object ArtworkBitmapCache {
+    private val cache = object : LruCache<String, Bitmap>(
+        ((Runtime.getRuntime().maxMemory() / 1024L) / 16L).coerceIn(4L * 1024L, 24L * 1024L).toInt()
+    ) {
+        override fun sizeOf(key: String, value: Bitmap): Int =
+            (value.allocationByteCount / 1024).coerceAtLeast(1)
+    }
+
+    fun get(uri: Uri, targetSizePx: Int): Bitmap? =
+        synchronized(cache) { cache.get(cacheKey(uri, targetSizePx)) }
+
+    fun load(context: android.content.Context, uri: Uri, targetSizePx: Int): Bitmap? {
+        val key = cacheKey(uri, targetSizePx)
+        synchronized(cache) { cache.get(key) }?.let { return it }
+
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        runCatching {
+            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        }.onFailure { return null }
+
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+        val sampleTarget = (targetSizePx * 2).coerceAtLeast(128)
+        val longestSide = maxOf(bounds.outWidth, bounds.outHeight)
+        var sampleSize = 1
+        while (longestSide / sampleSize > sampleTarget && sampleSize < (1 shl 29)) {
+            sampleSize *= 2
+        }
+
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val bitmap = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        }.getOrNull() ?: return null
+
+        synchronized(cache) { cache.put(key, bitmap) }
+        return bitmap
+    }
+
+    private fun cacheKey(uri: Uri, targetSizePx: Int) = "$uri@$targetSizePx"
+}
+
 @Composable
-private fun ArtworkImage(uri: Uri?, modifier: Modifier = Modifier, corner: androidx.compose.ui.unit.Dp = 12.dp) {
+private fun ArtworkImage(
+    uri: Uri?,
+    modifier: Modifier = Modifier,
+    corner: Dp = 12.dp,
+    targetSize: Dp = 160.dp
+) {
     val context = LocalContext.current
-    val bitmap: Bitmap? by produceState(initialValue = null, key1 = uri) {
-        value = if (uri == null) null else withContext(Dispatchers.IO) {
-            runCatching {
-                context.contentResolver.openInputStream(uri)?.use { stream -> BitmapFactory.decodeStream(stream) }
-            }.getOrNull()
+    val targetSizePx = with(LocalDensity.current) { targetSize.roundToPx().coerceAtLeast(64) }
+    val cached = remember(uri, targetSizePx) {
+        uri?.let { ArtworkBitmapCache.get(it, targetSizePx) }
+    }
+    val bitmap: Bitmap? by produceState(initialValue = cached, key1 = uri, key2 = targetSizePx) {
+        value = if (uri == null) null else cached ?: withContext(Dispatchers.IO) {
+            ArtworkBitmapCache.load(context, uri, targetSizePx)
         }
     }
-    if (bitmap != null) {
+
+    val loadedBitmap = bitmap
+    if (loadedBitmap != null) {
         Image(
-            bitmap!!.asImageBitmap(),
+            loadedBitmap.asImageBitmap(),
             contentDescription = "Album artwork",
             contentScale = ContentScale.Crop,
             modifier = modifier.clip(RoundedCornerShape(corner))
@@ -1082,9 +1144,16 @@ fun PlayerScreen(
     var showSpeed by remember { mutableStateOf(false) }
     var showToolsMenu by remember { mutableStateOf(false) }
 
-    LaunchedEffect(state.positionMs, state.durationMs) {
-        if (!isDragging) sliderValue = if (state.durationMs > 0L) state.positionMs.toFloat() / state.durationMs.toFloat() else 0f
+    val targetProgress = if (state.durationMs > 0L) {
+        (state.positionMs.toFloat() / state.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
     }
+    val animatedProgress by animateFloatAsState(
+        targetValue = targetProgress,
+        animationSpec = tween(durationMillis = 450, easing = LinearEasing),
+        label = "playback-progress"
+    )
 
     Box(
         modifier = Modifier.fillMaxSize().background(
@@ -1125,7 +1194,7 @@ fun PlayerScreen(
 
             Spacer(Modifier.height(18.dp))
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                ArtworkImage(state.artworkUri, Modifier.size(260.dp), 24.dp)
+                ArtworkImage(state.artworkUri, Modifier.size(260.dp), 24.dp, 260.dp)
             }
             Spacer(Modifier.height(24.dp))
 
@@ -1174,7 +1243,8 @@ fun PlayerScreen(
             ) {
                 val trackHeight = 3.dp.toPx()
                 val centerY = size.height / 2f
-                val progressWidth = size.width * sliderValue.coerceIn(0f, 1f)
+                val visibleProgress = if (isDragging) sliderValue else animatedProgress
+                val progressWidth = size.width * visibleProgress.coerceIn(0f, 1f)
                 drawRoundRect(
                     color = AppBorder,
                     topLeft = Offset(0f, centerY - trackHeight / 2f),
@@ -1234,7 +1304,7 @@ fun PlayerScreen(
                 SectionHeader("Up next", "View queue") { showQueue = true }
                 state.queue.drop((state.currentQueueIndex + 1).coerceAtLeast(0)).take(2).forEach { item ->
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ArtworkImage(item.artworkUri, Modifier.size(38.dp), 8.dp)
+                        ArtworkImage(item.artworkUri, Modifier.size(38.dp), 8.dp, 38.dp)
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text(item.title, color = AppText, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1346,7 +1416,7 @@ private fun QueueRow(
             .clickable(onClick = onSelect).padding(horizontal = 8.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ArtworkImage(item.artworkUri, Modifier.size(42.dp), 9.dp)
+        ArtworkImage(item.artworkUri, Modifier.size(42.dp), 9.dp, 42.dp)
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(item.title, color = if (isCurrent) AppAccent else AppText, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
