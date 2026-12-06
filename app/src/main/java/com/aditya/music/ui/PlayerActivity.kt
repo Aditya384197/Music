@@ -39,9 +39,6 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    private val equalizerLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -215,19 +212,11 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun openEqualizer() {
-        val sessionId = getSharedPreferences("aditya_music_audio", MODE_PRIVATE)
-            .getInt("audio_session_id", 0)
-        if (sessionId <= 0) {
+        if (controller?.currentMediaItem == null) {
             Toast.makeText(this, "Start playback before opening sound effects", Toast.LENGTH_SHORT).show()
             return
         }
-        val effectIntent = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
-            putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId)
-            putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
-            putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-        }
-        runCatching { equalizerLauncher.launch(effectIntent) }
-            .onFailure { Toast.makeText(this, "No compatible equalizer is installed", Toast.LENGTH_LONG).show() }
+        startActivity(Intent(this, EqualizerActivity::class.java))
     }
 
     private fun setSleepTimer(minutes: Int) {
